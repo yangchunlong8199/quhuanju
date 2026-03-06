@@ -1,0 +1,54 @@
+# 趣换居 - 本地开发环境
+# 使用方法: docker-compose up -d
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: quhuanju-db
+    environment:
+      POSTGRES_USER: quhuanju
+      POSTGRES_PASSWORD: quhuanju_dev
+      POSTGRES_DB: quhuanju
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quhuanju"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: quhuanju-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # MinIO 可选：用于本地模拟 OSS
+  minio:
+    image: minio/minio:latest
+    container_name: quhuanju-minio
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    profiles:
+      - oss
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:

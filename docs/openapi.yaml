@@ -1,0 +1,470 @@
+openapi: 3.0.3
+info:
+  title: 趣换居 API
+  version: 1.0.0
+  description: 趣换居网站后端 API 接口文档
+
+servers:
+  - url: http://localhost:3001/api/v1
+    description: 开发环境
+
+paths:
+  # ========== 认证 ==========
+  /auth/register:
+    post:
+      summary: 用户注册
+      tags: [认证]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone: { type: string }
+                code: { type: string }
+                displayName: { type: string }
+                password: { type: string }
+                interestTags: { type: array, items: { type: string } }
+      responses:
+        '201': { description: 注册成功 }
+        '400': { description: 参数错误 }
+        '409': { description: 手机号已注册 }
+
+  /auth/send-code:
+    post:
+      summary: 发送验证码
+      tags: [认证]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string }
+      responses:
+        '200': { description: 发送成功 }
+        '429': { description: 发送过于频繁 }
+
+  /auth/login:
+    post:
+      summary: 登录（验证码）
+      tags: [认证]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone: { type: string }
+                code: { type: string }
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+                  refreshToken: { type: string }
+                  user: { $ref: '#/components/schemas/User' }
+
+  /auth/refresh:
+    post:
+      summary: 刷新 Token
+      tags: [认证]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200': { description: 刷新成功 }
+
+  /me:
+    get:
+      summary: 获取当前用户
+      tags: [认证]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+    put:
+      summary: 更新当前用户
+      tags: [认证]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string }
+                avatarUrl: { type: string }
+                bio: { type: string }
+                interestTags: { type: array, items: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+
+  # ========== 房源 ==========
+  /listings:
+    get:
+      summary: 房源列表
+      tags: [房源]
+      parameters:
+        - name: city
+          in: query
+          schema: { type: string }
+        - name: checkin
+          in: query
+          schema: { type: string, format: date }
+        - name: checkout
+          in: query
+          schema: { type: string, format: date }
+        - name: guests
+          in: query
+          schema: { type: integer }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: 列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Listing' } }
+                  meta: { type: object, properties: { page: {}, limit: {}, total: {} } }
+    post:
+      summary: 创建房源
+      tags: [房源]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListingInput' }
+      responses:
+        '201': { description: 创建成功 }
+        '400': { description: 参数错误 }
+
+  /listings/{id}:
+    get:
+      summary: 房源详情
+      tags: [房源]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: 详情 }
+        '404': { description: 未找到 }
+    put:
+      summary: 更新房源
+      tags: [房源]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListingInput' }
+      responses:
+        '200': { description: 更新成功 }
+    delete:
+      summary: 删除房源
+      tags: [房源]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '204': { description: 删除成功 }
+
+  /listings/{id}/calendar:
+    get:
+      summary: 获取可换日历
+      tags: [房源]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: 日历数据 }
+    put:
+      summary: 更新可换日历
+      tags: [房源]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                availability: { type: object }
+      responses:
+        '200': { description: 更新成功 }
+
+  # ========== 换房请求 ==========
+  /swap-requests:
+    get:
+      summary: 换房请求列表
+      tags: [换房]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [sent, received] }
+        - name: status
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: 列表 }
+    post:
+      summary: 发起换房请求
+      tags: [换房]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toListingId, fromListingId, requestedDates]
+              properties:
+                toListingId: { type: integer }
+                fromListingId: { type: integer }
+                requestedDates: { type: object }
+                requestMessage: { type: string }
+      responses:
+        '201': { description: 创建成功 }
+        '400': { description: 参数错误 }
+
+  /swap-requests/{id}:
+    get:
+      summary: 换房请求详情
+      tags: [换房]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: 详情 }
+    put:
+      summary: 更新换房请求（接受/拒绝/取消）
+      tags: [换房]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [accept, reject, cancel, confirm] }
+                responseMessage: { type: string }
+      responses:
+        '200': { description: 更新成功 }
+
+  # ========== 消息 ==========
+  /conversations:
+    get:
+      summary: 对话列表
+      tags: [消息]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 对话列表 }
+
+  /conversations/{userId}/messages:
+    get:
+      summary: 获取消息
+      tags: [消息]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: before
+          in: query
+          schema: { type: integer }
+      responses:
+        '200': { description: 消息列表 }
+    post:
+      summary: 发送消息
+      tags: [消息]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string }
+                type: { type: string, enum: [text, image] }
+      responses:
+        '201': { description: 发送成功 }
+
+  # ========== 活动 ==========
+  /events:
+    get:
+      summary: 活动列表
+      tags: [活动]
+      parameters:
+        - name: city
+          in: query
+          schema: { type: string }
+        - name: startDate
+          in: query
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: 活动列表 }
+
+  /events/{id}:
+    get:
+      summary: 活动详情
+      tags: [活动]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: 活动详情 }
+
+  /events/{id}/listings:
+    get:
+      summary: 活动附近房源
+      tags: [活动]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: 附近房源列表 }
+
+  # ========== 评价 ==========
+  /users/{id}/reviews:
+    get:
+      summary: 用户评价列表
+      tags: [评价]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: 评价列表 }
+
+  /reviews:
+    post:
+      summary: 创建评价
+      tags: [评价]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [swapRequestId, reviewedUserId, overallRating]
+              properties:
+                swapRequestId: { type: integer }
+                reviewedUserId: { type: integer }
+                cleanlinessRating: { type: integer }
+                communicationRating: { type: integer }
+                accuracyRating: { type: integer }
+                locationRating: { type: integer }
+                valueRating: { type: integer }
+                overallRating: { type: number }
+                content: { type: string }
+      responses:
+        '201': { description: 创建成功 }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        phone: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string }
+        trustScore: { type: number }
+        interestTags: { type: array }
+    Listing:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        city: { type: string }
+        coverImageUrl: { type: string }
+        maxGuests: { type: integer }
+        bedroomCount: { type: integer }
+    ListingInput:
+      type: object
+      required: [title, address, city, latitude, longitude, maxGuests]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        address: { type: string }
+        city: { type: string }
+        district: { type: string }
+        latitude: { type: number }
+        longitude: { type: number }
+        propertyType: { type: string }
+        roomType: { type: string }
+        maxGuests: { type: integer }
+        bedroomCount: { type: integer }
+        bedCount: { type: integer }
+        bathroomCount: { type: number }
+        amenities: { type: object }
+        houseRules: { type: string }
+  responses:
+    User:
+      description: 用户对象
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/User' }
