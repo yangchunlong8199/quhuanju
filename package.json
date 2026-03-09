@@ -1,0 +1,24 @@
+{
+  "name": "quhuanju",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && npm run dev"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.0.0",
+    "@commitlint/config-conventional": "^19.0.0",
+    "husky": "^9.0.0",
+    "lint-staged": "^15.0.0",
+    "prettier": "^3.0.0"
+  },
+  "lint-staged": {
+    "frontend/**/*.{ts,tsx,js,jsx,json,md}": "prettier --write",
+    "backend/**/*.{ts,tsx,js,jsx,json}": "prettier --write",
+    "docs/**/*.md": "prettier --write"
+  }
+}
