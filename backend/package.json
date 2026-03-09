@@ -6,15 +6,21 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "db:migrate": "tsx src/db/run-migrations.ts"
   },
   "dependencies": {
     "fastify": "^5.0.0",
     "@fastify/cors": "^10.0.0",
-    "dotenv": "^16.4.0"
+    "@fastify/jwt": "^9.0.0",
+    "dotenv": "^16.4.0",
+    "pg": "^8.11.0",
+    "bcryptjs": "^2.4.3"
   },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/bcryptjs": "^2.4.0",
+    "@types/pg": "^8.10.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0"
   }
